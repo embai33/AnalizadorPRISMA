@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a5276">
+<title>Dashboard Prescripción · Unidades Hospitalarias</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --azul:        #1a5276;
+  --azul-claro:  #2980b9;
+  --gris-fondo:  #f4f6f9;
+  --gris-borde:  #dce1e8;
+  --blanco:      #ffffff;
+  --texto:       #2c3e50;
+  --texto-sec:   #5d6d7e;
+  --verde:       #27ae60;
+  --rojo:        #c0392b;
+  --naranja:     #e67e22;
+  --radius:      8px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  background: var(--gris-fondo);
+  color: var(--texto);
+}
+header {
+  background: var(--azul);
+  color: white;
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+}
+header h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+header .subtitulo { font-size: 0.85rem; font-weight: 400; opacity: 0.8; display: block; margin-top: 0.15rem; }
+.btn-info {
+  margin-left: auto;
+  background: rgba(255,255,255,0.15);
+  border: none;
+  color: white;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  font-size: 1rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.btn-info:hover { background: rgba(255,255,255,0.28); }
+
+.container { max-width: 1180px; margin: 0 auto; padding: 1.5rem; }
+
+.panel {
+  background: var(--blanco);
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  margin-bottom: 1.5rem;
+}
+
+/* ---- Carga de datos ---- */
+#panelCarga h2 { margin-top: 0; color: var(--azul); font-size: 1.1rem; }
+.dropzone {
+  border: 2px dashed var(--gris-borde);
+  border-radius: var(--radius);
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.dropzone:hover, .dropzone.dragover { border-color: var(--azul-claro); background: #eaf2f8; }
+.dropzone .icono { font-size: 2.2rem; margin-bottom: 0.5rem; }
+.dropzone .principal { font-weight: 600; color: var(--azul); }
+.dropzone .secundario { font-size: 0.85rem; color: var(--texto-sec); margin-top: 0.3rem; }
+#inputArchivo { display: none; }
+
+.estado-carga { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 1rem; border-radius: var(--radius); font-size: 0.9rem; margin-top: 1rem; }
+.estado-error { background: #fadbd8; color: #922b21; }
+.estado-ok { background: #d5f5e3; color: #1e8449; }
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.4);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: girar 0.6s linear infinite;
+  display: inline-block;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ---- Filtros ---- */
+.filtros-grid {
+  display: grid;
+  grid-template-columns: 0.8fr 0.8fr 1.3fr 1.3fr auto;
+  gap: 0.75rem 1.5rem;
+  align-items: end;
+}
+.campo label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texto-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.35rem;
+}
+input, select {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--gris-borde);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  background: var(--blanco);
+  font-family: inherit;
+  color: var(--texto);
+}
+input:focus, select:focus { outline: none; border-color: var(--azul-claro); box-shadow: 0 0 0 3px rgba(41,128,185,0.15); }
+
+.rango-rapido { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.chip-rango {
+  font-size: 0.78rem; padding: 0.3rem 0.7rem; border-radius: 12px; border: 1px solid var(--gris-borde);
+  background: var(--blanco); color: var(--texto-sec); cursor: pointer;
+}
+.chip-rango.activo { background: var(--azul-claro); color: white; border-color: var(--azul-claro); }
+
+.multiselect { position: relative; }
+.multiselect-toggle {
+  width: 100%; text-align: left; padding: 0.5rem 0.65rem; border: 1px solid var(--gris-borde);
+  border-radius: var(--radius); background: var(--blanco); font-size: 0.9rem; cursor: pointer; color: var(--texto);
+}
+.multiselect-panel {
+  display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--blanco);
+  border: 1px solid var(--gris-borde); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  z-index: 300; max-height: 340px; display: none; flex-direction: column;
+}
+.multiselect.abierto .multiselect-panel { display: flex; }
+.multiselect-panel .buscador { padding: 0.6rem; border-bottom: 1px solid var(--gris-borde); }
+.multiselect-panel .acciones { display: flex; gap: 0.5rem; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--gris-borde); }
+.multiselect-panel .acciones button {
+  flex: 1; font-size: 0.75rem; padding: 0.3rem; border-radius: 6px; border: 1px solid var(--gris-borde);
+  background: var(--gris-fondo); cursor: pointer; color: var(--texto);
+}
+.multiselect-lista { overflow-y: auto; padding: 0.4rem 0; }
+.multiselect-lista label {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.8rem; font-size: 0.85rem; cursor: pointer;
+  text-transform: none; font-weight: 400; color: var(--texto);
+}
+.multiselect-lista label:hover { background: var(--gris-fondo); }
+.multiselect-lista input[type=checkbox] { width: auto; }
+
+.filter-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.9rem; }
+.filter-tag { display: inline-flex; align-items: center; gap: 0.3rem; background: #eaf2f8; color: var(--azul); padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.78rem; }
+
+.btn { padding: 0.6rem 1.2rem; border: none; border-radius: var(--radius); font-size: 0.9rem; cursor: pointer; font-weight: 500; transition: background 0.2s; white-space: nowrap; }
+.btn-secondary { background: var(--gris-borde); color: var(--texto); }
+.btn-secondary:hover { background: #c5ccd6; }
+.btn-export { background: var(--blanco); color: var(--verde); border: 1px solid var(--verde); }
+.btn-export:hover { background: var(--verde); color: white; }
+
+/* ---- KPIs ---- */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.kpi-card { background: var(--blanco); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border-left: 4px solid var(--azul-claro); }
+.kpi-card .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--texto-sec); font-weight: 600; }
+.kpi-card .kpi-valor { font-size: 1.5rem; font-weight: 700; color: var(--azul); margin-top: 0.2rem; }
+.kpi-card .kpi-var { font-size: 0.78rem; margin-top: 0.3rem; font-weight: 600; }
+.kpi-var.up { color: var(--verde); }
+.kpi-var.down { color: var(--rojo); }
+.kpi-var.flat { color: var(--texto-sec); }
+.kpi-ratio-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+.kpi-ratio { background: var(--blanco); border-radius: var(--radius); padding: 0.9rem 1.1rem; box-shadow: 0 1px 3px rgba(0,0,0,0.06); text-align: center; }
+.kpi-ratio .valor { font-size: 1.3rem; font-weight: 700; color: var(--azul-claro); }
+.kpi-ratio .label { font-size: 0.75rem; color: var(--texto-sec); margin-top: 0.2rem; }
+
+/* ---- Tabs ---- */
+.tabs { display: flex; gap: 0.3rem; border-bottom: 2px solid var(--gris-borde); margin-bottom: 1.5rem; flex-wrap: wrap; }
+.tab-btn { background: none; border: none; padding: 0.7rem 1.1rem; font-size: 0.9rem; font-weight: 600; color: var(--texto-sec); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.tab-btn.activo { color: var(--azul); border-bottom-color: var(--azul-claro); }
+.tab-panel { display: none; }
+.tab-panel.activo { display: block; }
+
+.panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+.panel-header h3 { margin: 0; font-size: 1.1rem; color: var(--azul); }
+.controles-chart { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.controles-chart select { width: auto; min-width: 170px; }
+.chart-wrap { position: relative; height: 340px; }
+.chart-wrap.alto { height: 420px; }
+.nota-chart { font-size: 0.78rem; color: var(--texto-sec); margin-top: 0.6rem; }
+
+/* ---- Heatmap ---- */
+.heatmap-scroll { overflow: auto; max-height: 520px; border: 1px solid var(--gris-borde); border-radius: var(--radius); }
+table.heatmap { border-collapse: collapse; font-size: 0.72rem; width: max-content; min-width: 100%; }
+table.heatmap th, table.heatmap td { padding: 0.3rem 0.45rem; text-align: right; white-space: nowrap; border-bottom: 1px solid #eef1f5; }
+table.heatmap thead th { position: sticky; top: 0; background: var(--gris-fondo); color: var(--texto-sec); text-transform: uppercase; letter-spacing: 0.02em; z-index: 2; text-align: center; }
+table.heatmap td.nombre-unidad, table.heatmap th.nombre-unidad {
+  position: sticky; left: 0; background: var(--blanco); text-align: left; font-weight: 600; color: var(--texto); z-index: 3; border-right: 1px solid var(--gris-borde);
+}
+table.heatmap thead th.nombre-unidad { background: var(--gris-fondo); z-index: 4; }
+table.heatmap td.valor { color: #0d2436; }
+
+/* ---- Tabla de datos ---- */
+.tabla-scroll { overflow-x: auto; }
+table.datos { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+table.datos th { background: var(--gris-fondo); text-align: left; padding: 0.5rem 0.65rem; font-size: 0.72rem; text-transform: uppercase; color: var(--texto-sec); letter-spacing: 0.03em; cursor: pointer; white-space: nowrap; user-select: none; }
+table.datos th:hover { color: var(--azul); }
+table.datos th .flecha { font-size: 0.65rem; opacity: 0.6; }
+table.datos td { padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--gris-borde); white-space: nowrap; }
+table.datos tbody tr:hover { background: #f8fafc; }
+.paginacion { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; font-size: 0.85rem; color: var(--texto-sec); }
+.paginacion button { background: var(--gris-borde); border: none; padding: 0.4rem 0.9rem; border-radius: var(--radius); cursor: pointer; color: var(--texto); }
+.paginacion button:disabled { opacity: 0.4; cursor: default; }
+
+/* ---- Detalle unidad ---- */
+.detalle-unidad-selector { max-width: 420px; margin-bottom: 1.2rem; }
+.ranking-badge { display: inline-block; background: #eaf2f8; color: var(--azul); padding: 0.25rem 0.7rem; border-radius: 12px; font-size: 0.78rem; font-weight: 600; margin-left: 0.5rem; }
+
+.empty-state { text-align: center; color: var(--texto-sec); padding: 3rem 1rem; }
+.empty-state .icono { font-size: 2rem; margin-bottom: 0.5rem; }
+
+/* ---- Modal ---- */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 1rem; }
+.modal-overlay.abierto { display: flex; }
+.modal-box { background: var(--blanco); border-radius: var(--radius); max-width: 460px; width: 100%; padding: 1.5rem; box-shadow: 0 8px 30px rgba(0,0,0,0.2); max-height: 85vh; overflow-y: auto; }
+.modal-box.ancho { max-width: 760px; }
+.config-toolbar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 1rem 0; }
+.config-dirty { font-size: 0.78rem; color: var(--naranja); font-weight: 600; }
+.config-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.4rem; }
+.config-badge { font-size: 0.78rem; padding: 0.25rem 0.7rem; border-radius: 12px; background: var(--gris-fondo); color: var(--texto); border: 1px solid var(--gris-borde); }
+.config-badge strong { color: var(--azul); }
+.config-badge.sin-asignar { color: var(--naranja); border-color: #f6d9b0; background: #fdf3e6; }
+.config-tabla-scroll { max-height: 420px; overflow-y: auto; border: 1px solid var(--gris-borde); border-radius: var(--radius); }
+#tablaConfigPerfiles select { font-size: 0.82rem; padding: 0.3rem 0.4rem; }
+#tablaConfigPerfiles td, #tablaConfigPerfiles th { white-space: normal; }
+.modal-box h2 { color: var(--azul); margin-top: 0; font-size: 1.2rem; }
+.modal-box p { font-size: 0.88rem; color: var(--texto); }
+.modal-box .disclaimer { background: #fdebd0; color: #b9770e; padding: 0.7rem 0.9rem; border-radius: var(--radius); font-size: 0.82rem; margin: 0.9rem 0; }
+.modal-cerrar { float: right; background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--texto-sec); line-height: 1; }
+.modal-footer { display: flex; align-items: center; gap: 0.5rem; padding-top: 0.9rem; border-top: 1px solid var(--gris-borde); margin-top: 1rem; font-size: 0.82rem; color: var(--texto-sec); }
+.modal-footer a { color: var(--azul-claro); text-decoration: none; font-weight: 600; }
+.modal-footer a:hover { text-decoration: underline; }
+
+@media (max-width: 780px) {
+  .filtros-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .kpi-ratio-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  header { padding: 0.8rem 1rem; }
+  .container { padding: 1rem; }
+  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-ratio-grid { grid-template-columns: 1fr; }
+  .panel { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Dashboard Prescripción · UH</h1>
+    <span class="subtitulo">Actividad de prescripción, validación y administración por unidad hospitalaria</span>
+  </div>
+  <button class="btn-info" id="btnInfo" title="Acerca de esta aplicación">ℹ</button>
+</header>
+
+<div class="container">
+
+  <!-- ===== Carga de datos ===== -->
+  <section class="panel" id="panelCarga">
+    <h2>Cargar datos</h2>
+    <div class="dropzone" id="dropzone">
+      <div class="icono">📊</div>
+      <div class="principal">Arrastra aquí el Excel consolidado o haz clic para seleccionarlo</div>
+      <div class="secundario">Archivo "Estadísticas Prescripción — Agrupado UH" (.xlsx) con columna Mes</div>
+      <input type="file" id="inputArchivo" accept=".xlsx,.xls">
+    </div>
+    <div id="estadoCarga"></div>
+  </section>
+
+  <!-- ===== Dashboard ===== -->
+  <div id="dashboardContent" style="display:none;">
+
+    <section class="panel">
+      <div class="panel-header">
+        <h3>Filtros</h3>
+        <div class="controles-chart">
+          <button class="btn btn-secondary" id="btnConfigPerfiles">⚙ Configurar perfiles</button>
+          <button class="btn btn-secondary" id="btnCambiarArchivo">Cambiar archivo</button>
+        </div>
+      </div>
+      <div class="filtros-grid">
+        <div class="campo">
+          <label for="selDesde">Desde</label>
+          <select id="selDesde"></select>
+        </div>
+        <div class="campo">
+          <label for="selHasta">Hasta</label>
+          <select id="selHasta"></select>
+        </div>
+        <div class="campo multiselect" id="multiselectUnidades">
+          <label>Unidades</label>
+          <button type="button" class="multiselect-toggle" id="toggleUnidades">Todas las unidades</button>
+          <div class="multiselect-panel">
+            <div class="buscador"><input type="text" id="buscarUnidad" placeholder="Buscar unidad o código..."></div>
+            <div class="acciones">
+              <button type="button" id="btnTodasUnidades">Seleccionar todas</button>
+              <button type="button" id="btnNingunaUnidad">Ninguna</button>
+            </div>
+            <div class="multiselect-lista" id="listaUnidades"></div>
+          </div>
+        </div>
+        <div class="campo multiselect" id="multiselectPerfiles">
+          <label>Perfiles</label>
+          <button type="button" class="multiselect-toggle" id="togglePerfiles">Todos los perfiles</button>
+          <div class="multiselect-panel">
+            <div class="acciones">
+              <button type="button" id="btnTodosPerfiles">Seleccionar todos</button>
+              <button type="button" id="btnNingunPerfil">Ninguno</button>
+            </div>
+            <div class="multiselect-lista" id="listaPerfiles"></div>
+          </div>
+        </div>
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button class="btn btn-secondary" id="btnLimpiarFiltros">Limpiar filtros</button>
+        </div>
+      </div>
+      <div class="rango-rapido">
+        <button class="chip-rango" data-rango="1">Último mes</button>
+        <button class="chip-rango" data-rango="3">Últimos 3 meses</button>
+        <button class="chip-rango" data-rango="6">Últimos 6 meses</button>
+        <button class="chip-rango" data-rango="12">Últimos 12 meses</button>
+        <button class="chip-rango activo" data-rango="todo">Todo el histórico</button>
+      </div>
+      <div class="filter-tags" id="filterTags"></div>
+    </section>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <div class="kpi-ratio-grid" id="kpiRatioGrid"></div>
+
+    <div class="tabs">
+      <button class="tab-btn activo" data-tab="resumen">Resumen general</button>
+      <button class="tab-btn" data-tab="comparativa">Comparativa unidades</button>
+      <button class="tab-btn" data-tab="perfiles">Comparativa perfiles</button>
+      <button class="tab-btn" data-tab="detalle">Detalle por unidad</button>
+      <button class="tab-btn" data-tab="datos">Datos</button>
+    </div>
+
+
+    <!-- Tab: Resumen -->
+    <div class="tab-panel activo" id="tab-resumen">
+      <section class="panel">
+        <div class="panel-header">
+          <h3>Evolución mensual</h3>
+          <div class="controles-chart">
+            <select id="selMetricaEvolucion"></select>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartEvolucion"></canvas></div>
+        <div class="nota-chart">Suma mensual de la métrica seleccionada para las unidades filtradas.</div>
+      </section>
+      <section class="panel">
+        <div class="panel-header"><h3>Composición de las validaciones</h3></div>
+        <div class="chart-wrap"><canvas id="chartComposicion"></canvas></div>
+        <div class="nota-chart">Validaciones médicas vs. farmacéuticas por mes (unidades filtradas).</div>
+      </section>
+    </div>
+
+    <!-- Tab: Comparativa -->
+    <div class="tab-panel" id="tab-comparativa">
+      <section class="panel">
+        <div class="panel-header">
+          <h3>Ranking de unidades</h3>
+          <div class="controles-chart">
+            <select id="selMetricaRanking"></select>
+            <select id="selTopN">
+              <option value="10">Top 10</option>
+              <option value="15">Top 15</option>
+              <option value="20">Top 20</option>
+              <option value="9999">Todas</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-wrap alto"><canvas id="chartRanking"></canvas></div>
+        <div class="nota-chart">Suma del periodo filtrado por unidad, de mayor a menor carga.</div>
+      </section>
+      <section class="panel">
+        <div class="panel-header">
+          <h3>Mapa de carga — Unidad × Mes</h3>
+          <div class="controles-chart">
+            <select id="selMetricaHeatmap"></select>
+          </div>
+        </div>
+        <div class="heatmap-scroll"><table class="heatmap" id="tablaHeatmap"></table></div>
+        <div class="nota-chart">La intensidad del color indica el volumen relativo respecto al máximo del conjunto mostrado. Útil para detectar picos de carga estacionales o por unidad.</div>
+      </section>
+    </div>
+
+    <!-- Tab: Comparativa de perfiles -->
+    <div class="tab-panel" id="tab-perfiles">
+      <section class="panel">
+        <div class="panel-header">
+          <h3>Ranking por perfil</h3>
+          <div class="controles-chart">
+            <select id="selMetricaRankingPerfil"></select>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartRankingPerfiles"></canvas></div>
+        <div class="nota-chart">Suma del periodo filtrado por perfil profesional (respeta el rango de meses y el filtro de Unidades, no el filtro de Perfiles).</div>
+      </section>
+      <section class="panel">
+        <div class="panel-header">
+          <h3>Evolución mensual por perfil</h3>
+          <div class="controles-chart">
+            <select id="selMetricaEvolucionPerfil"></select>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartEvolucionPerfiles"></canvas></div>
+      </section>
+      <section class="panel">
+        <div class="panel-header"><h3>Resumen por perfil</h3></div>
+        <div class="tabla-scroll"><table class="datos" id="tablaResumenPerfiles"></table></div>
+        <div class="nota-chart">Si "Sin asignar" tiene actividad, hay UH pendientes de configurar en algún perfil.</div>
+      </section>
+    </div>
+
+    <!-- Tab: Detalle por unidad -->
+    <div class="tab-panel" id="tab-detalle">
+      <section class="panel">
+        <h3>Detalle por unidad</h3>
+        <div class="campo detalle-unidad-selector">
+          <label for="selUnidadDetalle">Selecciona una unidad</label>
+          <select id="selUnidadDetalle"></select>
+        </div>
+        <div id="detalleUnidadContenido"></div>
+      </section>
+    </div>
+
+    <!-- Tab: Datos -->
+    <div class="tab-panel" id="tab-datos">
+      <section class="panel">
+        <div class="panel-header">
+          <h3>Datos filtrados</h3>
+          <div class="controles-chart">
+            <input type="text" id="buscarTabla" placeholder="Buscar unidad..." style="min-width:200px;">
+            <button class="btn btn-export" id="btnExportar">📥 Excel</button>
+          </div>
+        </div>
+        <div class="tabla-scroll"><table class="datos" id="tablaDatos"></table></div>
+        <div class="paginacion" id="paginacion"></div>
+      </section>
+    </div>
+
+  </div>
+
+  <div id="panelVacio" class="empty-state" style="display:none;">
+    <div class="icono">📂</div>
+    <div>Carga un archivo Excel para empezar a explorar la actividad.</div>
+  </div>
+
+</div>
+
+<!-- Modal info -->
+<div class="modal-overlay" id="modalInfo">
+  <div class="modal-box">
+    <button class="modal-cerrar" id="btnCerrarModal">×</button>
+    <h2>Acerca de esta aplicación</h2>
+    <p>Dashboard para explorar la actividad mensual de prescripción, validación médica y farmacéutica, y administración de enfermería, agrupada por Unidad Hospitalaria (UH). Los datos proceden de los informes "Estadísticas Prescripción — Agrupado UH" exportados desde Prisma y consolidados mes a mes.</p>
+    <p>Todo el procesamiento ocurre en tu navegador: el archivo Excel no se envía a ningún servidor.</p>
+    <div class="disclaimer">Los datos e indicadores se muestran con carácter exclusivamente informativo, como apoyo a la planificación y gestión de cargas de trabajo. No sustituyen el juicio profesional del coordinador del área.</div>
+    <div class="modal-footer">
+      <span>Aplicación creada por</span>
+      <a href="https://www.linkedin.com/in/emilio-monte-boquet" target="_blank" rel="noopener">EMB</a>
+    </div>
+  </div>
+</div>
+
+<!-- Modal configuración de perfiles -->
+<div class="modal-overlay" id="modalConfigPerfiles">
+  <div class="modal-box ancho">
+    <button class="modal-cerrar" id="btnCerrarConfigPerfiles">×</button>
+    <h2>Configuración de perfiles profesionales</h2>
+    <p>Asigna cada Unidad Hospitalaria a un único perfil. Esta configuración <strong>no se guarda sola</strong>: expórtala al terminar y vuelve a importarla la próxima vez que abras el dashboard.</p>
+
+    <div class="config-toolbar">
+      <button class="btn btn-export" id="btnExportarConfig">📤 Exportar configuración</button>
+      <button class="btn btn-secondary" id="btnImportarConfig">📥 Importar configuración</button>
+      <input type="file" id="inputImportarConfig" accept=".json" style="display:none;">
+      <span id="configDirty" class="config-dirty" style="display:none;">● Cambios sin exportar</span>
+    </div>
+
+    <div class="config-badges" id="configBadges"></div>
+
+    <input type="text" id="buscarConfigUnidad" placeholder="Buscar unidad o código..." style="margin:0.8rem 0;">
+
+    <div class="config-tabla-scroll">
+      <table class="datos" id="tablaConfigPerfiles">
+        <thead><tr><th>Unidad</th><th>Código</th><th>Perfil asignado</th></tr></thead>
+        <tbody id="tablaConfigPerfilesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+
+/* ============================================================
+   CONSTANTES Y MODELO DE DATOS
+   ============================================================ */
+const MESES_ABBR = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+const METRICAS = [
+  { key: 'ingresos',    label: 'Ingresos',                    col: 'Ingresos',           color: '#2980b9' },
+  { key: 'pacientes',   label: 'Pacientes',                   col: 'Pacientes',          color: '#1a5276' },
+  { key: 'validaMed',   label: 'Validaciones médicas',        col: 'Valida. Med.',       color: '#8e44ad' },
+  { key: 'validaFar',   label: 'Validaciones farmacéuticas',  col: 'Valida. Far.',       color: '#27ae60' },
+  { key: 'totalValida', label: 'Total validaciones',          col: 'Total Valida.',      color: '#16a085' },
+  { key: 'lineasDif',   label: 'Líneas de Tto. diferentes',   col: 'Líneas Tto. Dif.',   color: '#e67e22' },
+  { key: 'lineasVal',   label: 'Líneas de Tto. validadas',    col: 'Líneas Tto. Val.',   color: '#2980b9' },
+  { key: 'lineasMod',   label: 'Líneas modificadas',          col: 'Líneas Mod.',        color: '#c0392b' },
+  { key: 'confEnf',     label: 'Confirmaciones enfermería',   col: 'Conf. Enf.',         color: '#d35400' },
+  { key: 'linConfEnf',  label: 'Líneas conf. enfermería',     col: 'Lín. Conf. Enf.',    color: '#7f8c8d' },
+];
+const METRICA_MAP = Object.fromEntries(METRICAS.map(m => [m.key, m]));
+const COLUMNAS_REQUERIDAS = METRICAS.map(m => m.col).concat(['Unidad', 'Mes']);
+
+const KPI_PRINCIPALES = ['ingresos','pacientes','totalValida','validaMed','validaFar','lineasDif','lineasVal','lineasMod','confEnf','linConfEnf'];
+
+/* ---- Perfiles profesionales ---- */
+const SIN_ASIGNAR = 'Sin asignar';
+const PERFILES = ['Adjunto-1', 'Adjunto-2', 'Adjunto-3', 'Adjunto-4', 'Adjunto-5', 'FIR-4', 'TerapiaIV'];
+const PERFIL_COLORES = {
+  'Adjunto-1': '#2980b9', 'Adjunto-2': '#8e44ad', 'Adjunto-3': '#27ae60',
+  'Adjunto-4': '#e67e22', 'Adjunto-5': '#d4ac0d', 'FIR-4': '#16a085', 'TerapiaIV': '#c0392b',
+  [SIN_ASIGNAR]: '#95a5a6',
+};
+const GRUPOS_PERFIL = PERFILES.concat([SIN_ASIGNAR]);
+
+function parseUnidad(str) {
+  const m = String(str).match(/^(.*)\s\(([^)]*)\)\s*$/);
+  if (m) return { nombre: m[1].trim(), codigo: m[2].trim() };
+  return { nombre: String(str).trim(), codigo: '' };
+}
+function parseMesSortKey(mesStr) {
+  const abbr = String(mesStr).slice(0, 3);
+  const yy = parseInt(String(mesStr).slice(3), 10);
+  const idx = MESES_ABBR.indexOf(abbr);
+  return (isNaN(yy) ? 0 : yy) * 12 + (idx < 0 ? 0 : idx);
+}
+function normalizeRows(rawRows) {
+  return rawRows.map(r => {
+    const { nombre, codigo } = parseUnidad(r['Unidad']);
+    const row = {
+      unidad: String(r['Unidad']).trim(),
+      unidadNombre: nombre,
+      unidadCodigo: codigo,
+      mes: String(r['Mes']).trim(),
+      mesSortKey: parseMesSortKey(r['Mes']),
+    };
+    METRICAS.forEach(m => { row[m.key] = Number(r[m.col]) || 0; });
+    return row;
+  });
+}
+function fmt(n) { return Math.round(n).toLocaleString('es-ES'); }
+function fmtPct(n) { return n.toFixed(1).replace('.', ',') + '%'; }
+function fmt1(n) { return n.toFixed(1).replace('.', ','); }
+
+/* ============================================================
+   ESTADO GLOBAL
+   ============================================================ */
+const State = {
+  rows: [],            // todas las filas normalizadas
+  meses: [],           // meses únicos ordenados cronológicamente
+  unidades: [],         // [{unidad, nombre, codigo}] ordenadas por nombre
+  filtros: { desde: null, hasta: null, unidadesSel: null, perfilesSel: null }, // *Sel null = todos
+  asignaciones: {},     // unidad (clave) -> nombre de perfil (o ausente/SIN_ASIGNAR)
+  perfilesDirty: false, // true si hay cambios de configuración sin exportar
+  charts: {},
+  tabla: { sortCol: 'unidad', sortDir: 'asc', search: '', page: 1, pageSize: 50 },
+};
+function perfilDeUnidad(unidadKey) { return State.asignaciones[unidadKey] || SIN_ASIGNAR; }
+
+/* ============================================================
+   CARGA DE ARCHIVO
+   ============================================================ */
+const dropzone = document.getElementById('dropzone');
+const inputArchivo = document.getElementById('inputArchivo');
+const estadoCarga = document.getElementById('estadoCarga');
+
+dropzone.addEventListener('click', () => inputArchivo.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) procesarArchivo(e.dataTransfer.files[0]);
+});
+inputArchivo.addEventListener('change', e => { if (e.target.files.length) procesarArchivo(e.target.files[0]); });
+
+document.getElementById('btnCambiarArchivo').addEventListener('click', () => {
+  document.getElementById('dashboardContent').style.display = 'none';
+  document.getElementById('panelCarga').style.display = 'block';
+  estadoCarga.innerHTML = '';
+  inputArchivo.value = '';
+});
+
+function mostrarEstado(tipo, mensaje) {
+  const clase = tipo === 'error' ? 'estado-error' : (tipo === 'ok' ? 'estado-ok' : '');
+  const icono = tipo === 'error' ? '⚠️' : (tipo === 'ok' ? '✅' : '<span class="spinner"></span>');
+  estadoCarga.innerHTML = `<div class="estado-carga ${clase}">${icono} ${mensaje}</div>`;
+}
+
+const XLSX_DISPONIBLE = (typeof XLSX !== 'undefined');
+
+function procesarArchivo(file) {
+  if (!XLSX_DISPONIBLE) {
+    mostrarEstado('error', 'No se ha podido cargar la librería necesaria para leer Excel desde cdnjs.cloudflare.com. Comprueba tu conexión a internet o si tu red/firewall bloquea ese dominio, y recarga la página.');
+    return;
+  }
+  if (!/\.xlsx?$/i.test(file.name)) {
+    mostrarEstado('error', 'El archivo debe ser un Excel (.xlsx o .xls).');
+    return;
+  }
+  mostrarEstado('cargando', `Leyendo ${file.name}...`);
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const hoja = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(hoja, { defval: 0 });
+      if (!json.length) { mostrarEstado('error', 'El archivo no contiene filas de datos.'); return; }
+      const faltantes = COLUMNAS_REQUERIDAS.filter(c => !(c in json[0]));
+      if (faltantes.length) {
+        mostrarEstado('error', `Faltan columnas esperadas: ${faltantes.join(', ')}. Verifica que sea un export de "Estadísticas Prescripción — Agrupado UH".`);
+        return;
+      }
+      cargarDatos(normalizeRows(json));
+      mostrarEstado('ok', `${json.length.toLocaleString('es-ES')} filas cargadas correctamente.`);
+    } catch (err) {
+      mostrarEstado('error', 'No se ha podido leer el archivo. Comprueba que no esté dañado o protegido.');
+      console.error(err);
+    }
+  };
+  reader.onerror = () => mostrarEstado('error', 'Error al leer el archivo.');
+  reader.readAsArrayBuffer(file);
+}
+
+function cargarDatos(rows) {
+  State.rows = rows;
+  const mesesMap = new Map();
+  rows.forEach(r => { if (!mesesMap.has(r.mes)) mesesMap.set(r.mes, r.mesSortKey); });
+  State.meses = [...mesesMap.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]);
+
+  const unidadesMap = new Map();
+  rows.forEach(r => { if (!unidadesMap.has(r.unidad)) unidadesMap.set(r.unidad, { unidad: r.unidad, nombre: r.unidadNombre, codigo: r.unidadCodigo }); });
+  State.unidades = [...unidadesMap.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+  State.filtros = { desde: State.meses[0], hasta: State.meses[State.meses.length - 1], unidadesSel: null, perfilesSel: null };
+  State.tabla = { sortCol: 'unidad', sortDir: 'asc', search: '', page: 1, pageSize: 50 };
+
+  initSelectsMeses();
+  initSelectUnidades();
+  initSelectPerfiles();
+  initSelectsMetricas();
+  document.querySelectorAll('.chip-rango').forEach(b => b.classList.toggle('activo', b.dataset.rango === 'todo'));
+
+  document.getElementById('panelCarga').style.display = 'none';
+  document.getElementById('dashboardContent').style.display = 'block';
+  document.getElementById('panelVacio').style.display = 'none';
+
+  const avisoId = 'avisoLibrerias';
+  let aviso = document.getElementById(avisoId);
+  if (typeof CHART_DISPONIBLE !== 'undefined' && !CHART_DISPONIBLE) {
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.id = avisoId;
+      aviso.className = 'estado-carga estado-error';
+      aviso.style.marginBottom = '1.5rem';
+      aviso.innerHTML = '⚠️ No se ha podido cargar la librería de gráficos (Chart.js) desde cdnjs.cloudflare.com. Los KPIs, el mapa de carga, la tabla y la exportación funcionan con normalidad; solo los gráficos no se mostrarán. Comprueba tu conexión a internet o si tu red bloquea ese dominio.';
+      document.getElementById('dashboardContent').prepend(aviso);
+    }
+  } else if (aviso) {
+    aviso.remove();
+  }
+
+  actualizarTodo();
+}
+
+/* ============================================================
+   SELECTS DE FILTROS
+   ============================================================ */
+const selDesde = document.getElementById('selDesde');
+const selHasta = document.getElementById('selHasta');
+
+function initSelectsMeses() {
+  const opciones = State.meses.map(m => `<option value="${m}">${m}</option>`).join('');
+  selDesde.innerHTML = opciones;
+  selHasta.innerHTML = opciones;
+  selDesde.value = State.filtros.desde;
+  selHasta.value = State.filtros.hasta;
+}
+selDesde.addEventListener('change', () => {
+  State.filtros.desde = selDesde.value;
+  if (parseMesSortKey(State.filtros.desde) > parseMesSortKey(State.filtros.hasta)) {
+    State.filtros.hasta = State.filtros.desde;
+    selHasta.value = State.filtros.hasta;
+  }
+  marcarRangoManual();
+  actualizarTodo();
+});
+selHasta.addEventListener('change', () => {
+  State.filtros.hasta = selHasta.value;
+  if (parseMesSortKey(State.filtros.hasta) < parseMesSortKey(State.filtros.desde)) {
+    State.filtros.desde = State.filtros.hasta;
+    selDesde.value = State.filtros.desde;
+  }
+  marcarRangoManual();
+  actualizarTodo();
+});
+function marcarRangoManual() {
+  document.querySelectorAll('.chip-rango').forEach(b => b.classList.remove('activo'));
+}
+document.querySelectorAll('.chip-rango').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const r = btn.dataset.rango;
+    if (r === 'todo') {
+      State.filtros.desde = State.meses[0];
+      State.filtros.hasta = State.meses[State.meses.length - 1];
+    } else {
+      const n = parseInt(r, 10);
+      State.filtros.hasta = State.meses[State.meses.length - 1];
+      State.filtros.desde = State.meses[Math.max(0, State.meses.length - n)];
+    }
+    selDesde.value = State.filtros.desde;
+    selHasta.value = State.filtros.hasta;
+    document.querySelectorAll('.chip-rango').forEach(b => b.classList.toggle('activo', b === btn));
+    actualizarTodo();
+  });
+});
+
+/* ---- Multiselect de unidades ---- */
+const toggleUnidades = document.getElementById('toggleUnidades');
+const multiselectUnidades = document.getElementById('multiselectUnidades');
+const listaUnidades = document.getElementById('listaUnidades');
+const buscarUnidad = document.getElementById('buscarUnidad');
+
+function initSelectUnidades() {
+  listaUnidades.innerHTML = State.unidades.map(u => `
+    <label><input type="checkbox" value="${escapeHtml(u.unidad)}" checked> ${escapeHtml(u.nombre)} <span style="color:var(--texto-sec)">(${escapeHtml(u.codigo)})</span></label>
+  `).join('');
+  listaUnidades.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', onCambioUnidades);
+  });
+  actualizarTextoToggleUnidades();
+}
+function onCambioUnidades() {
+  const checks = [...listaUnidades.querySelectorAll('input[type=checkbox]')];
+  const marcados = checks.filter(c => c.checked).map(c => c.value);
+  State.filtros.unidadesSel = (marcados.length === checks.length) ? null : marcados;
+  actualizarTextoToggleUnidades();
+  actualizarTodo();
+}
+function actualizarTextoToggleUnidades() {
+  const n = State.filtros.unidadesSel ? State.filtros.unidadesSel.length : State.unidades.length;
+  toggleUnidades.textContent = (n === State.unidades.length) ? 'Todas las unidades' : `${n} de ${State.unidades.length} unidades`;
+}
+toggleUnidades.addEventListener('click', () => multiselectUnidades.classList.toggle('abierto'));
+document.addEventListener('click', e => {
+  if (!multiselectUnidades.contains(e.target)) multiselectUnidades.classList.remove('abierto');
+});
+buscarUnidad.addEventListener('input', () => {
+  const s = buscarUnidad.value.toLowerCase();
+  listaUnidades.querySelectorAll('label').forEach(l => {
+    l.style.display = l.textContent.toLowerCase().includes(s) ? 'flex' : 'none';
+  });
+});
+document.getElementById('btnTodasUnidades').addEventListener('click', () => {
+  listaUnidades.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = true; });
+  onCambioUnidades();
+});
+document.getElementById('btnNingunaUnidad').addEventListener('click', () => {
+  listaUnidades.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = false; });
+  onCambioUnidades();
+});
+document.getElementById('btnLimpiarFiltros').addEventListener('click', () => {
+  State.filtros.desde = State.meses[0];
+  State.filtros.hasta = State.meses[State.meses.length - 1];
+  State.filtros.unidadesSel = null;
+  State.filtros.perfilesSel = null;
+  selDesde.value = State.filtros.desde;
+  selHasta.value = State.filtros.hasta;
+  document.querySelectorAll('.chip-rango').forEach(b => b.classList.toggle('activo', b.dataset.rango === 'todo'));
+  listaUnidades.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = true; });
+  listaPerfiles.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = true; });
+  actualizarTextoToggleUnidades();
+  actualizarTextoTogglePerfiles();
+  actualizarTodo();
+});
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---- Multiselect de perfiles (filtro) ---- */
+const togglePerfiles = document.getElementById('togglePerfiles');
+const multiselectPerfiles = document.getElementById('multiselectPerfiles');
+const listaPerfiles = document.getElementById('listaPerfiles');
+
+function initSelectPerfiles() {
+  listaPerfiles.innerHTML = GRUPOS_PERFIL.map(p => `
+    <label><input type="checkbox" value="${escapeHtml(p)}" checked> <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PERFIL_COLORES[p]};margin-right:0.2rem;"></span>${escapeHtml(p)}</label>
+  `).join('');
+  listaPerfiles.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', onCambioPerfiles));
+  actualizarTextoTogglePerfiles();
+}
+function onCambioPerfiles() {
+  const checks = [...listaPerfiles.querySelectorAll('input[type=checkbox]')];
+  const marcados = checks.filter(c => c.checked).map(c => c.value);
+  State.filtros.perfilesSel = (marcados.length === checks.length) ? null : marcados;
+  actualizarTextoTogglePerfiles();
+  actualizarTodo();
+}
+function actualizarTextoTogglePerfiles() {
+  const n = State.filtros.perfilesSel ? State.filtros.perfilesSel.length : GRUPOS_PERFIL.length;
+  togglePerfiles.textContent = (n === GRUPOS_PERFIL.length) ? 'Todos los perfiles' : `${n} de ${GRUPOS_PERFIL.length} perfiles`;
+}
+togglePerfiles.addEventListener('click', () => multiselectPerfiles.classList.toggle('abierto'));
+document.addEventListener('click', e => {
+  if (!multiselectPerfiles.contains(e.target)) multiselectPerfiles.classList.remove('abierto');
+});
+document.getElementById('btnTodosPerfiles').addEventListener('click', () => {
+  listaPerfiles.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = true; });
+  onCambioPerfiles();
+});
+document.getElementById('btnNingunPerfil').addEventListener('click', () => {
+  listaPerfiles.querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = false; });
+  onCambioPerfiles();
+});
+initSelectPerfiles();
+
+/* ---- Selects de métrica (se comparten opciones) ---- */
+function initSelectsMetricas() {
+  const opciones = METRICAS.map(m => `<option value="${m.key}">${m.label}</option>`).join('');
+  ['selMetricaEvolucion', 'selMetricaRanking', 'selMetricaHeatmap', 'selMetricaRankingPerfil', 'selMetricaEvolucionPerfil'].forEach(id => {
+    document.getElementById(id).innerHTML = opciones;
+  });
+  document.getElementById('selMetricaEvolucion').value = 'lineasVal';
+  document.getElementById('selMetricaRanking').value = 'lineasVal';
+  document.getElementById('selMetricaHeatmap').value = 'lineasVal';
+  document.getElementById('selMetricaRankingPerfil').value = 'lineasVal';
+  document.getElementById('selMetricaEvolucionPerfil').value = 'lineasVal';
+}
+document.getElementById('selMetricaEvolucion').addEventListener('change', renderEvolucion);
+document.getElementById('selMetricaRanking').addEventListener('change', renderRanking);
+document.getElementById('selTopN').addEventListener('change', renderRanking);
+document.getElementById('selMetricaHeatmap').addEventListener('change', renderHeatmap);
+document.getElementById('selMetricaRankingPerfil').addEventListener('change', renderRankingPerfiles);
+document.getElementById('selMetricaEvolucionPerfil').addEventListener('change', renderEvolucionPerfiles);
+
+/* ============================================================
+   FILTRADO DE FILAS
+   ============================================================ */
+function filasEnRango() {
+  const dk = parseMesSortKey(State.filtros.desde), hk = parseMesSortKey(State.filtros.hasta);
+  return State.rows.filter(r => r.mesSortKey >= dk && r.mesSortKey <= hk);
+}
+// Filas en rango + filtro de Unidades, SIN aplicar el filtro de Perfiles.
+// La usan la Comparativa de perfiles (para poder comparar siempre todos los perfiles) y el filtro por unidades.
+function filasEnRangoConUnidades() {
+  let rows = filasEnRango();
+  if (State.filtros.unidadesSel) {
+    const set = new Set(State.filtros.unidadesSel);
+    rows = rows.filter(r => set.has(r.unidad));
+  }
+  return rows;
+}
+function filasFiltradas() {
+  let rows = filasEnRangoConUnidades();
+  if (State.filtros.perfilesSel) {
+    const set = new Set(State.filtros.perfilesSel);
+    rows = rows.filter(r => set.has(perfilDeUnidad(r.unidad)));
+  }
+  return rows;
+}
+function mesesEnRango() {
+  const dk = parseMesSortKey(State.filtros.desde), hk = parseMesSortKey(State.filtros.hasta);
+  return State.meses.filter(m => { const k = parseMesSortKey(m); return k >= dk && k <= hk; });
+}
+
+function renderFilterTags() {
+  const cont = document.getElementById('filterTags');
+  const tags = [];
+  tags.push(`<span class="filter-tag">📅 ${State.filtros.desde} – ${State.filtros.hasta}</span>`);
+  if (State.filtros.unidadesSel) {
+    tags.push(`<span class="filter-tag">🏥 ${State.filtros.unidadesSel.length} unidad(es) seleccionada(s)</span>`);
+  } else {
+    tags.push(`<span class="filter-tag">🏥 Todas las unidades (${State.unidades.length})</span>`);
+  }
+  if (State.filtros.perfilesSel) {
+    tags.push(`<span class="filter-tag">👤 ${State.filtros.perfilesSel.join(', ')}</span>`);
+  } else {
+    tags.push(`<span class="filter-tag">👤 Todos los perfiles</span>`);
+  }
+  cont.innerHTML = tags.join('');
+}
+
+/* ============================================================
+   KPIs
+   ============================================================ */
+function sumMetrics(rows) {
+  const t = {};
+  METRICAS.forEach(m => { t[m.key] = 0; });
+  rows.forEach(r => METRICAS.forEach(m => { t[m.key] += r[m.key]; }));
+  return t;
+}
+function sumMetricsPorMes(rows, mes) {
+  return sumMetrics(rows.filter(r => r.mes === mes));
+}
+
+function renderKPIs(rows) {
+  const totales = sumMetrics(rows);
+  const meses = mesesEnRango();
+  let variaciones = null;
+  if (meses.length >= 2) {
+    const ultimo = sumMetricsPorMes(rows, meses[meses.length - 1]);
+    const anterior = sumMetricsPorMes(rows, meses[meses.length - 2]);
+    variaciones = {};
+    KPI_PRINCIPALES.forEach(k => {
+      variaciones[k] = anterior[k] > 0 ? ((ultimo[k] - anterior[k]) / anterior[k]) * 100 : null;
+    });
+  }
+  const cont = document.getElementById('kpiGrid');
+  cont.innerHTML = KPI_PRINCIPALES.map(k => {
+    const m = METRICA_MAP[k];
+    let varHtml = '<div class="kpi-var flat">Selecciona ≥2 meses para ver variación</div>';
+    if (variaciones && variaciones[k] !== null) {
+      const v = variaciones[k];
+      const clase = v > 0.5 ? 'up' : (v < -0.5 ? 'down' : 'flat');
+      const flecha = v > 0.5 ? '▲' : (v < -0.5 ? '▼' : '▬');
+      varHtml = `<div class="kpi-var ${clase}">${flecha} ${fmt1(Math.abs(v))}% vs. mes anterior</div>`;
+    } else if (variaciones) {
+      varHtml = '<div class="kpi-var flat">Sin datos del mes anterior</div>';
+    }
+    return `<div class="kpi-card">
+      <div class="kpi-label">${m.label}</div>
+      <div class="kpi-valor">${fmt(totales[k])}</div>
+      ${varHtml}
+    </div>`;
+  }).join('');
+}
+
+function renderRatios(rows) {
+  const t = sumMetrics(rows);
+  const safeDiv = (a, b) => (b > 0 ? a / b : 0);
+  const ratios = [
+    { label: 'Líneas de Tto. por paciente', valor: fmt1(safeDiv(t.lineasDif, t.pacientes)) },
+    { label: '% Validación farmacéutica', valor: fmtPct(safeDiv(t.validaFar, t.totalValida) * 100) },
+    { label: '% Líneas modificadas', valor: fmtPct(safeDiv(t.lineasMod, t.lineasVal) * 100) },
+    { label: '% Líneas confirmadas por enfermería', valor: fmtPct(safeDiv(t.linConfEnf, t.lineasVal) * 100) },
+  ];
+  document.getElementById('kpiRatioGrid').innerHTML = ratios.map(r => `
+    <div class="kpi-ratio"><div class="valor">${r.valor}</div><div class="label">${r.label}</div></div>
+  `).join('');
+}
+
+/* ============================================================
+   GRÁFICOS
+   ============================================================ */
+const COLORES_CHART = { grid: '#eef1f5', texto: '#5d6d7e' };
+const CHART_DISPONIBLE = (typeof Chart !== 'undefined');
+if (CHART_DISPONIBLE) {
+  Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  Chart.defaults.color = COLORES_CHART.texto;
+}
+
+function destroyChart(id) { if (State.charts[id]) { State.charts[id].destroy(); delete State.charts[id]; } }
+
+function avisoGraficoNoDisponible(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  canvas.parentElement.innerHTML = '<div class="empty-state"><div class="icono">📡</div>La librería de gráficos (Chart.js) no se ha podido cargar desde el CDN.<br>Comprueba la conexión a internet o que tu red no bloquee <code>cdnjs.cloudflare.com</code>. El resto del dashboard (KPIs, mapa de carga, tabla y exportación) funciona con normalidad.</div>';
+}
+
+function renderEvolucion() {
+  if (!CHART_DISPONIBLE) { avisoGraficoNoDisponible('chartEvolucion'); return; }
+  const rows = filasFiltradas();
+  const metricKey = document.getElementById('selMetricaEvolucion').value;
+  const meses = mesesEnRango();
+  const byMonth = new Map(meses.map(m => [m, 0]));
+  rows.forEach(r => byMonth.set(r.mes, (byMonth.get(r.mes) || 0) + r[metricKey]));
+  const metric = METRICA_MAP[metricKey];
+
+  destroyChart('evolucion');
+  const ctx = document.getElementById('chartEvolucion').getContext('2d');
+  State.charts.evolucion = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: meses,
+      datasets: [{
+        label: metric.label,
+        data: meses.map(m => byMonth.get(m)),
+        borderColor: metric.color,
+        backgroundColor: metric.color + '26',
+        fill: true,
+        tension: 0.25,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${metric.label}: ${fmt(c.parsed.y)}` } } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: COLORES_CHART.grid }, ticks: { callback: v => fmt(v) } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderComposicion() {
+  if (!CHART_DISPONIBLE) { avisoGraficoNoDisponible('chartComposicion'); return; }
+  const rows = filasFiltradas();
+  const meses = mesesEnRango();
+  const med = new Map(meses.map(m => [m, 0])), far = new Map(meses.map(m => [m, 0]));
+  rows.forEach(r => {
+    med.set(r.mes, (med.get(r.mes) || 0) + r.validaMed);
+    far.set(r.mes, (far.get(r.mes) || 0) + r.validaFar);
+  });
+  destroyChart('composicion');
+  const ctx = document.getElementById('chartComposicion').getContext('2d');
+  State.charts.composicion = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: meses,
+      datasets: [
+        { label: 'Validaciones médicas', data: meses.map(m => med.get(m)), backgroundColor: '#8e44ad' },
+        { label: 'Validaciones farmacéuticas', data: meses.map(m => far.get(m)), backgroundColor: '#27ae60' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+      scales: {
+        x: { stacked: true, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, grid: { color: COLORES_CHART.grid }, ticks: { callback: v => fmt(v) } }
+      }
+    }
+  });
+}
+
+function renderRanking() {
+  if (!CHART_DISPONIBLE) { avisoGraficoNoDisponible('chartRanking'); return; }
+  const rows = filasFiltradas();
+  const metricKey = document.getElementById('selMetricaRanking').value;
+  const topN = parseInt(document.getElementById('selTopN').value, 10);
+  const metric = METRICA_MAP[metricKey];
+
+  const byUnit = new Map();
+  rows.forEach(r => {
+    const cur = byUnit.get(r.unidad) || { nombre: r.unidadNombre, codigo: r.unidadCodigo, valor: 0 };
+    cur.valor += r[metricKey];
+    byUnit.set(r.unidad, cur);
+  });
+  const ranking = [...byUnit.values()].sort((a, b) => b.valor - a.valor).slice(0, topN);
+
+  destroyChart('ranking');
+  const ctx = document.getElementById('chartRanking').getContext('2d');
+  const alturaPx = Math.max(340, ranking.length * 26);
+  document.getElementById('chartRanking').parentElement.style.height = alturaPx + 'px';
+  State.charts.ranking = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ranking.map(r => `${r.nombre} (${r.codigo})`),
+      datasets: [{ label: metric.label, data: ranking.map(r => r.valor), backgroundColor: metric.color }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${metric.label}: ${fmt(c.parsed.x)}` } } },
+      scales: {
+        x: { beginAtZero: true, grid: { color: COLORES_CHART.grid }, ticks: { callback: v => fmt(v) } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+/* ============================================================
+   COMPARATIVA DE PERFILES
+   ============================================================ */
+// Totales por grupo (perfil o "Sin asignar") a partir de un conjunto de filas
+function totalesPorPerfil(rows) {
+  const porPerfil = new Map(GRUPOS_PERFIL.map(p => [p, sumMetrics([])]));
+  const nUnidadesPorPerfil = new Map(GRUPOS_PERFIL.map(p => [p, new Set()]));
+  rows.forEach(r => {
+    const p = perfilDeUnidad(r.unidad);
+    const acc = porPerfil.get(p);
+    METRICAS.forEach(m => { acc[m.key] += r[m.key]; });
+    nUnidadesPorPerfil.get(p).add(r.unidad);
+  });
+  return { porPerfil, nUnidadesPorPerfil };
+}
+
+function renderRankingPerfiles() {
+  if (!CHART_DISPONIBLE) { avisoGraficoNoDisponible('chartRankingPerfiles'); return; }
+  const rows = filasEnRangoConUnidades();
+  const metricKey = document.getElementById('selMetricaRankingPerfil').value;
+  const metric = METRICA_MAP[metricKey];
+  const { porPerfil } = totalesPorPerfil(rows);
+  const datos = GRUPOS_PERFIL.map(p => ({ perfil: p, valor: porPerfil.get(p)[metricKey] }));
+
+  destroyChart('rankingPerfiles');
+  const ctx = document.getElementById('chartRankingPerfiles').getContext('2d');
+  State.charts.rankingPerfiles = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: datos.map(d => d.perfil),
+      datasets: [{ label: metric.label, data: datos.map(d => d.valor), backgroundColor: datos.map(d => PERFIL_COLORES[d.perfil]) }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${metric.label}: ${fmt(c.parsed.y)}` } } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: COLORES_CHART.grid }, ticks: { callback: v => fmt(v) } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderEvolucionPerfiles() {
+  if (!CHART_DISPONIBLE) { avisoGraficoNoDisponible('chartEvolucionPerfiles'); return; }
+  const rows = filasEnRangoConUnidades();
+  const metricKey = document.getElementById('selMetricaEvolucionPerfil').value;
+  const meses = mesesEnRango();
+
+  const porPerfilMes = new Map(GRUPOS_PERFIL.map(p => [p, new Map(meses.map(m => [m, 0]))]));
+  rows.forEach(r => {
+    const p = perfilDeUnidad(r.unidad);
+    const mapaMes = porPerfilMes.get(p);
+    mapaMes.set(r.mes, (mapaMes.get(r.mes) || 0) + r[metricKey]);
+  });
+
+  destroyChart('evolucionPerfiles');
+  const ctx = document.getElementById('chartEvolucionPerfiles').getContext('2d');
+  State.charts.evolucionPerfiles = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: meses,
+      datasets: GRUPOS_PERFIL.map(p => ({
+        label: p,
+        data: meses.map(m => porPerfilMes.get(p).get(m)),
+        borderColor: PERFIL_COLORES[p],
+        backgroundColor: 'transparent',
+        tension: 0.25,
+        borderDash: p === SIN_ASIGNAR ? [5, 4] : [],
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: COLORES_CHART.grid }, ticks: { callback: v => fmt(v) } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderTablaResumenPerfiles() {
+  const rows = filasEnRangoConUnidades();
+  const { porPerfil, nUnidadesPorPerfil } = totalesPorPerfil(rows);
+
+  const thead = '<thead><tr><th>Perfil</th><th>Nº UH</th>' + METRICAS.map(m => `<th>${m.label}</th>`).join('') + '</tr></thead>';
+  const tbody = '<tbody>' + GRUPOS_PERFIL.map(p => {
+    const t = porPerfil.get(p);
+    const nUH = nUnidadesPorPerfil.get(p).size;
+    return `<tr>
+      <td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PERFIL_COLORES[p]};margin-right:0.4rem;"></span>${escapeHtml(p)}</td>
+      <td>${nUH}</td>
+      ${METRICAS.map(m => `<td>${fmt(t[m.key])}</td>`).join('')}
+    </tr>`;
+  }).join('') + '</tbody>';
+
+  document.getElementById('tablaResumenPerfiles').innerHTML = thead + tbody;
+}
+
+/* ============================================================
+   MAPA DE CARGA (HEATMAP UNIDAD × MES)
+   ============================================================ */
+function colorCelda(valor, max) {
+  if (max <= 0) return 'transparent';
+  const t = Math.min(1, valor / max);
+  // escala de blanco/azul claro a azul oscuro
+  const r = Math.round(234 - t * (234 - 26));
+  const g = Math.round(242 - t * (242 - 82));
+  const b = Math.round(248 - t * (248 - 118));
+  return `rgb(${r},${g},${b})`;
+}
+function renderHeatmap() {
+  const rows = filasFiltradas();
+  const metricKey = document.getElementById('selMetricaHeatmap').value;
+  const meses = mesesEnRango();
+  const unidadesActivas = State.filtros.unidadesSel
+    ? State.unidades.filter(u => State.filtros.unidadesSel.includes(u.unidad))
+    : State.unidades;
+
+  const grid = new Map();
+  rows.forEach(r => grid.set(r.unidad + '|' + r.mes, r[metricKey]));
+  let max = 0;
+  unidadesActivas.forEach(u => meses.forEach(m => { const v = grid.get(u.unidad + '|' + m) || 0; if (v > max) max = v; }));
+
+  const thead = `<thead><tr><th class="nombre-unidad">Unidad</th>${meses.map(m => `<th>${m}</th>`).join('')}</tr></thead>`;
+  const tbody = '<tbody>' + unidadesActivas.map(u => {
+    const celdas = meses.map(m => {
+      const v = grid.get(u.unidad + '|' + m) || 0;
+      return `<td class="valor" style="background:${colorCelda(v, max)}">${fmt(v)}</td>`;
+    }).join('');
+    return `<tr><td class="nombre-unidad">${escapeHtml(u.nombre)} (${escapeHtml(u.codigo)})</td>${celdas}</tr>`;
+  }).join('') + '</tbody>';
+
+  document.getElementById('tablaHeatmap').innerHTML = thead + tbody;
+}
+
+/* ============================================================
+   DETALLE POR UNIDAD
+   ============================================================ */
+const selUnidadDetalle = document.getElementById('selUnidadDetalle');
+function initSelectUnidadDetalle() {
+  selUnidadDetalle.innerHTML = State.unidades.map(u => `<option value="${escapeHtml(u.unidad)}">${escapeHtml(u.nombre)} (${escapeHtml(u.codigo)})</option>`).join('');
+}
+selUnidadDetalle.addEventListener('change', renderDetalleUnidad);
+
+function renderDetalleUnidad() {
+  if (!State.unidades.length) return;
+  const unidad = selUnidadDetalle.value || State.unidades[0].unidad;
+  const meses = mesesEnRango();
+  const rowsUnidad = filasEnRango().filter(r => r.unidad === unidad);
+  const totales = sumMetrics(rowsUnidad);
+
+  // posición en el ranking global (todas las unidades, mismo rango de meses) para líneas validadas
+  const rowsRango = filasEnRango();
+  const byUnit = new Map();
+  rowsRango.forEach(r => { byUnit.set(r.unidad, (byUnit.get(r.unidad) || 0) + r.lineasVal); });
+  const rankingGlobal = [...byUnit.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+  const posicion = rankingGlobal.indexOf(unidad) + 1;
+
+  const cont = document.getElementById('detalleUnidadContenido');
+  const perfilUnidad = perfilDeUnidad(unidad);
+  cont.innerHTML = `
+    <div style="margin-bottom:1rem;">
+      <span class="ranking-badge">Puesto ${posicion} de ${rankingGlobal.length} en líneas validadas</span>
+      <span class="ranking-badge" style="background:${PERFIL_COLORES[perfilUnidad]}22;color:${PERFIL_COLORES[perfilUnidad]};">Perfil: ${escapeHtml(perfilUnidad)}</span>
+    </div>
+    <div class="kpi-grid" style="margin-bottom:1.2rem;">
+      ${KPI_PRINCIPALES.map(k => `
+        <div class="kpi-card">
+          <div class="kpi-label">${METRICA_MAP[k].label}</div>
+          <div class="kpi-valor">${fmt(totales[k])}</div>
+        </div>`).join('')}
+    </div>
+    <div class="panel-header"><h3 style="margin:0;">Evolución de la unidad</h3></div>
+    <div class="chart-wrap"><canvas id="chartDetalleUnidad"></canvas></div>
+  `;
+
+  const byMonthVal = new Map(meses.map(m => [m, 0]));
+  const byMonthMod = new Map(meses.map(m => [m, 0]));
+  const byMonthConf = new Map(meses.map(m => [m, 0]));
+  rowsUnidad.forEach(r => {
+    byMonthVal.set(r.mes, (byMonthVal.get(r.mes) || 0) + r.lineasVal);
+    byMonthMod.set(r.mes, (byMonthMod.get(r.mes) || 0) + r.lineasMod);
+    byMonthConf.set(r.mes, (byMonthConf.get(r.mes) || 0) + r.linConfEnf);
+  });
+
+  if (!CHART_DISPONIBLE) { avisoGraficoNoDisponible('chartDetalleUnidad'); return; }
+
+  destroyChart('detalle');
+  const ctx = document.getElementById('chartDetalleUnidad').getContext('2d');
+  State.charts.detalle = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: meses,
+      datasets: [
+        { label: 'Líneas validadas', data: meses.map(m => byMonthVal.get(m)), borderColor: '#2980b9', backgroundColor: '#2980b926', fill: true, tension: 0.25 },
+        { label: 'Líneas modificadas', data: meses.map(m => byMonthMod.get(m)), borderColor: '#c0392b', backgroundColor: 'transparent', tension: 0.25 },
+        { label: 'Líneas conf. enfermería', data: meses.map(m => byMonthConf.get(m)), borderColor: '#7f8c8d', backgroundColor: 'transparent', tension: 0.25 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: COLORES_CHART.grid }, ticks: { callback: v => fmt(v) } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+/* ============================================================
+   TABLA DE DATOS
+   ============================================================ */
+const buscarTabla = document.getElementById('buscarTabla');
+buscarTabla.addEventListener('input', () => { State.tabla.search = buscarTabla.value; State.tabla.page = 1; renderTabla(); });
+
+const COLUMNAS_TABLA = [
+  { key: 'unidadNombre', label: 'Unidad' },
+  { key: 'unidadCodigo', label: 'Código' },
+  { key: 'mes', label: 'Mes' },
+  ...METRICAS.map(m => ({ key: m.key, label: m.label })),
+];
+
+function filasTabla() {
+  let rows = filasFiltradas();
+  if (State.tabla.search) {
+    const s = State.tabla.search.toLowerCase();
+    rows = rows.filter(r => r.unidad.toLowerCase().includes(s));
+  }
+  const { sortCol, sortDir } = State.tabla;
+  rows = [...rows].sort((a, b) => {
+    let va = a[sortCol], vb = b[sortCol];
+    if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return sortDir === 'asc' ? -1 : 1;
+    if (va > vb) return sortDir === 'asc' ? 1 : -1;
+    return a.mesSortKey - b.mesSortKey;
+  });
+  return rows;
+}
+
+function renderTabla() {
+  const rows = filasTabla();
+  const { page, pageSize, sortCol, sortDir } = State.tabla;
+  const totalPaginas = Math.max(1, Math.ceil(rows.length / pageSize));
+  const paginaActual = Math.min(page, totalPaginas);
+  State.tabla.page = paginaActual;
+  const inicio = (paginaActual - 1) * pageSize;
+  const pageRows = rows.slice(inicio, inicio + pageSize);
+
+  const thead = '<thead><tr>' + COLUMNAS_TABLA.map(c => {
+    const flecha = sortCol === c.key ? (sortDir === 'asc' ? '▲' : '▼') : '';
+    return `<th data-col="${c.key}">${c.label} <span class="flecha">${flecha}</span></th>`;
+  }).join('') + '</tr></thead>';
+
+  const tbody = '<tbody>' + (pageRows.length ? pageRows.map(r => `
+    <tr>
+      <td>${escapeHtml(r.unidadNombre)}</td>
+      <td>${escapeHtml(r.unidadCodigo)}</td>
+      <td>${r.mes}</td>
+      ${METRICAS.map(m => `<td>${fmt(r[m.key])}</td>`).join('')}
+    </tr>
+  `).join('') : `<tr><td colspan="${COLUMNAS_TABLA.length}" style="text-align:center;color:var(--texto-sec);padding:2rem;">No hay filas que coincidan con los filtros.</td></tr>`) + '</tbody>';
+
+  document.getElementById('tablaDatos').innerHTML = thead + tbody;
+  document.querySelectorAll('#tablaDatos th').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (State.tabla.sortCol === col) { State.tabla.sortDir = State.tabla.sortDir === 'asc' ? 'desc' : 'asc'; }
+      else { State.tabla.sortCol = col; State.tabla.sortDir = 'asc'; }
+      renderTabla();
+    });
+  });
+
+  document.getElementById('paginacion').innerHTML = `
+    <button id="btnPagPrev" ${paginaActual <= 1 ? 'disabled' : ''}>← Anterior</button>
+    <span>${rows.length ? (inicio + 1) : 0}–${Math.min(inicio + pageSize, rows.length)} de ${rows.length}</span>
+    <button id="btnPagNext" ${paginaActual >= totalPaginas ? 'disabled' : ''}>Siguiente →</button>
+  `;
+  const bp = document.getElementById('btnPagPrev'), bn = document.getElementById('btnPagNext');
+  if (bp) bp.addEventListener('click', () => { State.tabla.page--; renderTabla(); });
+  if (bn) bn.addEventListener('click', () => { State.tabla.page++; renderTabla(); });
+}
+
+/* ============================================================
+   EXPORTACIÓN A EXCEL
+   ============================================================ */
+document.getElementById('btnExportar').addEventListener('click', () => {
+  if (!XLSX_DISPONIBLE) {
+    alert('No se ha podido cargar la librería de Excel desde cdnjs.cloudflare.com. Comprueba tu conexión a internet o si tu red la bloquea, y recarga la página.');
+    return;
+  }
+  const btn = document.getElementById('btnExportar');
+  const original = btn.textContent;
+  btn.textContent = 'Preparando...';
+  btn.disabled = true;
+  setTimeout(() => {
+    const rows = filasTabla();
+    const datos = rows.map(r => {
+      const obj = { Unidad: r.unidadNombre, 'Código': r.unidadCodigo, Mes: r.mes };
+      METRICAS.forEach(m => { obj[m.col] = r[m.key]; });
+      return obj;
+    });
+    const ws = XLSX.utils.json_to_sheet(datos);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Datos filtrados');
+    const fecha = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `Dashboard_Prescripcion_Datos_${fecha}.xlsx`);
+    btn.textContent = original;
+    btn.disabled = false;
+  }, 150);
+});
+
+/* ============================================================
+   PESTAÑAS
+   ============================================================ */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('activo', b === btn));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('activo', p.id === 'tab-' + btn.dataset.tab));
+  });
+});
+
+/* ============================================================
+   MODAL DE INFORMACIÓN
+   ============================================================ */
+const modalInfo = document.getElementById('modalInfo');
+document.getElementById('btnInfo').addEventListener('click', () => modalInfo.classList.add('abierto'));
+document.getElementById('btnCerrarModal').addEventListener('click', () => modalInfo.classList.remove('abierto'));
+modalInfo.addEventListener('click', e => { if (e.target === modalInfo) modalInfo.classList.remove('abierto'); });
+
+/* ============================================================
+   MODAL CONFIGURACIÓN DE PERFILES
+   ============================================================ */
+const modalConfigPerfiles = document.getElementById('modalConfigPerfiles');
+const tablaConfigPerfilesBody = document.getElementById('tablaConfigPerfilesBody');
+const buscarConfigUnidad = document.getElementById('buscarConfigUnidad');
+const configDirty = document.getElementById('configDirty');
+
+document.getElementById('btnConfigPerfiles').addEventListener('click', () => {
+  renderConfigModal();
+  modalConfigPerfiles.classList.add('abierto');
+});
+document.getElementById('btnCerrarConfigPerfiles').addEventListener('click', () => modalConfigPerfiles.classList.remove('abierto'));
+modalConfigPerfiles.addEventListener('click', e => { if (e.target === modalConfigPerfiles) modalConfigPerfiles.classList.remove('abierto'); });
+
+function marcarConfigDirty(valor) {
+  State.perfilesDirty = valor;
+  configDirty.style.display = valor ? 'inline' : 'none';
+}
+
+function renderConfigBadges() {
+  const conteos = new Map(GRUPOS_PERFIL.map(p => [p, 0]));
+  State.unidades.forEach(u => { const p = perfilDeUnidad(u.unidad); conteos.set(p, (conteos.get(p) || 0) + 1); });
+  document.getElementById('configBadges').innerHTML = GRUPOS_PERFIL.map(p => {
+    const clase = p === SIN_ASIGNAR ? 'config-badge sin-asignar' : 'config-badge';
+    return `<span class="${clase}"><strong>${conteos.get(p)}</strong> ${escapeHtml(p)}</span>`;
+  }).join('');
+}
+
+function renderConfigModal() {
+  if (!State.unidades.length) {
+    tablaConfigPerfilesBody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--texto-sec);padding:1.5rem;">Carga primero un archivo de datos.</td></tr>';
+    document.getElementById('configBadges').innerHTML = '';
+    return;
+  }
+  renderConfigBadges();
+  const opcionesPerfil = [SIN_ASIGNAR].concat(PERFILES);
+  tablaConfigPerfilesBody.innerHTML = State.unidades.map(u => {
+    const actual = perfilDeUnidad(u.unidad);
+    const opts = opcionesPerfil.map(p => `<option value="${escapeHtml(p)}" ${p === actual ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
+    return `<tr data-nombre="${escapeHtml((u.nombre + ' ' + u.codigo).toLowerCase())}">
+      <td>${escapeHtml(u.nombre)}</td>
+      <td>${escapeHtml(u.codigo)}</td>
+      <td><select data-unidad="${escapeHtml(u.unidad)}">${opts}</select></td>
+    </tr>`;
+  }).join('');
+  tablaConfigPerfilesBody.querySelectorAll('select').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const unidad = sel.dataset.unidad;
+      if (sel.value === SIN_ASIGNAR) delete State.asignaciones[unidad];
+      else State.asignaciones[unidad] = sel.value;
+      marcarConfigDirty(true);
+      renderConfigBadges();
+      actualizarTodo();
+    });
+  });
+}
+
+buscarConfigUnidad.addEventListener('input', () => {
+  const s = buscarConfigUnidad.value.toLowerCase();
+  tablaConfigPerfilesBody.querySelectorAll('tr').forEach(tr => {
+    const nombre = tr.dataset.nombre || '';
+    tr.style.display = nombre.includes(s) ? '' : 'none';
+  });
+});
+
+document.getElementById('btnExportarConfig').addEventListener('click', () => {
+  const payload = {
+    tipo: 'config-perfiles-prescripcion',
+    version: 1,
+    fechaExportacion: new Date().toISOString(),
+    perfiles: PERFILES,
+    asignaciones: State.asignaciones,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const fecha = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `Config_Perfiles_Prescripcion_${fecha}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  marcarConfigDirty(false);
+});
+
+document.getElementById('btnImportarConfig').addEventListener('click', () => document.getElementById('inputImportarConfig').click());
+document.getElementById('inputImportarConfig').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data || typeof data.asignaciones !== 'object') throw new Error('formato');
+      const perfilesValidos = new Set(PERFILES);
+      const nuevasAsignaciones = {};
+      let ignoradas = 0;
+      Object.entries(data.asignaciones).forEach(([unidad, perfil]) => {
+        if (perfilesValidos.has(perfil)) nuevasAsignaciones[unidad] = perfil;
+        else ignoradas++;
+      });
+      State.asignaciones = nuevasAsignaciones;
+      marcarConfigDirty(false);
+      renderConfigModal();
+      actualizarTodo();
+      const nAsignadas = Object.keys(nuevasAsignaciones).length;
+      alert(`Configuración importada: ${nAsignadas} UH asignadas.` + (ignoradas ? ` (${ignoradas} asignaciones con perfil desconocido se han ignorado.)` : ''));
+    } catch (err) {
+      alert('El archivo no tiene el formato esperado de configuración de perfiles (.json exportado desde este mismo dashboard).');
+    }
+    document.getElementById('inputImportarConfig').value = '';
+  };
+  reader.readAsText(file);
+});
+
+/* ============================================================
+   ORQUESTACIÓN GENERAL
+   ============================================================ */
+function actualizarTodo() {
+  renderFilterTags();
+  const rows = filasFiltradas();
+  renderKPIs(rows);
+  renderRatios(rows);
+  renderEvolucion();
+  renderComposicion();
+  renderRanking();
+  renderHeatmap();
+  renderRankingPerfiles();
+  renderEvolucionPerfiles();
+  renderTablaResumenPerfiles();
+  if (!selUnidadDetalle.options.length) initSelectUnidadDetalle();
+  renderDetalleUnidad();
+  renderTabla();
+}
+
+})();
+</script>
+
+</body>
+</html>
